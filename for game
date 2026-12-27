@@ -1,0 +1,1116 @@
+<!DOCTYPE html>
+<html lang="km">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MiniCraft 3D</title>
+    <!-- Load Three.js from CDN -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Kantumruy+Pro:wght@400;600;700&display=swap" rel="stylesheet">
+    <style>
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+
+        body, html {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            font-family: 'Kantumruy Pro', 'Inter', sans-serif;
+            background-color: #87CEEB;
+        }
+
+        #game-canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            touch-action: none;
+        }
+        .dpad-container {
+            position: absolute;
+            bottom: 92px;
+            left: 14px;
+            display: grid;
+            grid-template-columns: repeat(3, 52px);
+            grid-template-rows: repeat(3, 52px);
+            gap: 5px;
+            pointer-events: auto;
+        }
+
+        .action-container {
+            position: absolute;
+            bottom: 92px;
+            right: 14px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            pointer-events: auto;
+        }
+
+        .ctrl-btn {
+            background: rgba(15, 23, 42, 0.55);
+            border: 2px solid rgba(255, 255, 255, 0.35);
+            color: #fff;
+            border-radius: 12px;
+            font-size: 18px;
+            font-weight: 700;
+            font-family: inherit;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            backdrop-filter: blur(4px);
+            touch-action: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        .ctrl-btn:active {
+            background: rgba(255, 255, 255, 0.35);
+            transform: scale(0.94);
+        }
+
+        .action-btn {
+            padding: 12px 16px;
+            font-size: 14px;
+            min-width: 104px;
+        }
+
+        .action-btn {
+            padding: 10px 14px;
+            font-size: 13px;
+            min-width: 96px;
+        }
+
+        .btn-break {
+            background: rgba(220, 38, 38, 0.65);
+            border-color: rgba(254, 202, 202, 0.6);
+        }
+
+        .btn-place {
+            background: rgba(22, 163, 74, 0.65);
+            border-color: rgba(187, 247, 208, 0.6);
+        }
+
+        #pause-btn {
+            position: fixed;
+            top: 12px;
+            right: 12px;
+            z-index: 20;
+            display: none;
+            padding: 8px 14px;
+            font-size: 13px;
+        }
+
+        .slot-key {
+            position: absolute;
+            top: 2px;
+            left: 4px;
+            font-size: 10px;
+            font-weight: 700;
+            color: #fff;
+            text-shadow: 1px 1px 0 #000;
+        }
+
+        /* Selected Block Name Toast */
+        #block-label {
+            position: fixed;
+            bottom: 84px;
+            left: 50%;
+            transform: translateX(-50%);
+            color: #fff;
+            font-size: 14px;
+            font-weight: 600;
+            background: rgba(0, 0, 0, 0.55);
+            padding: 4px 12px;
+            border-radius: 6px;
+            pointer-events: none;
+            z-index: 15;
+            text-shadow: 1px 1px 2px #000;
+            display: none;
+        }
+
+        /* Pause / Start Overlay */
+        #overlay {
+            position: fixed;
+            inset: 0;
+            background: rgba(15, 23, 42, 0.65);
+            backdrop-filter: blur(8px);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 50;
+            padding: 16px;
+        }
+
+        .menu-card {
+            background: rgba(30, 41, 59, 0.92);
+            border: 2px solid rgba(255, 255, 255, 0.2);
+            border-radius: 18px;
+            padding: 28px 32px;
+            max-width: 480px;
+            width: 100%;
+            color: #f8fafc;
+            text-align: center;
+            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5);
+        }
+
+        .game-title {
+            font-size: 38px;
+            font-weight: 700;
+            margin: 0 0 6px 0;
+            letter-spacing: 1px;
+            background: linear-gradient(135deg, #4ade80, #22c55e, #facc15);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            text-shadow: 0 4px 12px rgba(0,0,0,0.2);
+        }
+
+        .game-subtitle {
+            font-size: 14px;
+            color: #cbd5e1;
+            margin: 0 0 22px 0;
+        }
+
+        .controls-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+            text-align: left;
+            background: rgba(15, 23, 42, 0.6);
+            padding: 16px;
+            border-radius: 12px;
+            margin-bottom: 22px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            font-size: 13.5px;
+        }
+
+        .control-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            color: #e2e8f0;
+        }
+
+        .key-badge {
+            background: #334155;
+            border: 1px solid #64748b;
+            border-bottom-width: 3px;
+            border-radius: 6px;
+            padding: 2px 7px;
+            font-size: 12px;
+            font-weight: 700;
+            color: #f8fafc;
+            white-space: nowrap;
+        }
+
+        .btn-group {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .btn {
+            border: none;
+            border-radius: 10px;
+            padding: 13px 20px;
+            font-size: 16px;
+            font-weight: 700;
+            font-family: inherit;
+            cursor: pointer;
+            transition: transform 0.1s ease, filter 0.15s ease, box-shadow 0.15s ease;
+        }
+
+        .btn:active {
+            transform: translateY(2px);
+        }
+
+        .btn-play {
+            background: linear-gradient(180deg, #4ade80 0%, #16a34a 100%);
+            color: #052e16;
+            border-bottom: 4px solid #14532d;
+            box-shadow: 0 6px 16px rgba(34, 197, 94, 0.35);
+        }
+
+        .btn-play:hover {
+            filter: brightness(1.08);
+        }
+
+        .btn-reset {
+            background: linear-gradient(180deg, #64748b 0%, #475569 100%);
+            color: #f8fafc;
+            border-bottom: 4px solid #1e293b;
+        }
+
+        .btn-reset:hover {
+            filter: brightness(1.1);
+        }
+
+        @media (max-width: 520px) {
+            .controls-grid {
+                grid-template-columns: 1fr;
+            }
+            #hotbar-container {
+                bottom: 10px;
+                padding: 4px;
+                gap: 4px;
+                max-width: 96vw;
+                overflow-x: auto;
+            }
+            .hotbar-slot {
+                width: 38px;
+                height: 38px;
+                flex-shrink: 0;
+            }
+            .hotbar-slot canvas {
+                width: 24px;
+                height: 24px;
+            }
+            #block-label {
+                bottom: 64px;
+                font-size: 12px;
+            }
+            .dpad-container {
+                bottom: 98px;
+                left: 10px;
+                grid-template-columns: repeat(3, 48px);
+                grid-template-rows: repeat(3, 48px);
+            }
+            .action-container {
+                bottom: 98px;
+                right: 10px;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <canvas id="game-canvas"></canvas>
+    <div id="crosshair"></div>
+    <div id="hud-info">ទីតាំង: <span id="pos-text">0, 0, 0</span></div>
+    <button id="pause-btn" class="ctrl-btn">⏸ ផ្អាក</button>
+    <div id="block-label">ស្មៅ (Grass)</div>
+    <div id="hotbar-container"></div>
+
+    <!-- On-screen Touch / Fallback Controls -->
+    <div id="mobile-controls">
+        <div class="dpad-container">
+            <div></div>
+            <button class="ctrl-btn" data-key="KeyW">▲</button>
+            <div></div>
+            <button class="ctrl-btn" data-key="KeyA">◀</button>
+            <button class="ctrl-btn" data-key="KeyS">▼</button>
+            <button class="ctrl-btn" data-key="KeyD">▶</button>
+        </div>
+        <div class="action-container">
+            <button class="ctrl-btn action-btn" data-key="Space">⬆ លោត</button>
+            <button class="ctrl-btn action-btn btn-break" id="btn-break">⛏ បំបែក</button>
+            <button class="ctrl-btn action-btn btn-place" id="btn-place">🧱 ដាក់</button>
+        </div>
+    </div>
+
+    <!-- Pause / Start Screen Overlay -->
+    <div id="overlay">
+        <div class="menu-card">
+            <h1 class="game-title">MiniCraft 3D</h1>
+            <p class="game-subtitle">ហ្គេមសាងសង់ប្លុក 3D ដូច Minecraft</p>
+
+            <div class="controls-grid">
+                <div class="control-item"><span class="key-badge">W A S D</span> ដើរ</div>
+                <div class="control-item"><span class="key-badge">Space</span> លោត</div>
+                <div class="control-item"><span class="key-badge">Mouse ឆ្វេង</span> វាយបំបែក</div>
+                <div class="control-item"><span class="key-badge">Mouse ស្តាំ / E</span> ដាក់ប្លុក</div>
+                <div class="control-item"><span class="key-badge">1-8 / Scroll</span> ជ្រើសរើសប្លុក</div>
+                <div class="control-item"><span class="key-badge">ESC</span> ផ្អាក</div>
+            </div>
+
+            <div class="btn-group">
+                <button id="play-btn" class="btn btn-play">ចុចដើម្បីលេង (Click to Play)</button>
+                <button id="reset-btn" class="btn btn-reset">បង្កើតពិភពថ្មី (Reset World)</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ============================================================
+        // 1. BLOCK DEFINITIONS & PROCEDURAL PIXEL-ART TEXTURES
+        // ============================================================
+        const BLOCK_TYPES = [
+            { id: 'grass',  name: 'ស្មៅ (Grass)' },
+            { id: 'dirt',   name: 'ដី (Dirt)' },
+            { id: 'stone',  name: 'ថ្ម (Stone)' },
+            { id: 'wood',   name: 'ដើមឈើ (Wood)' },
+            { id: 'planks', name: 'ក្តារបន្ទះ (Planks)' },
+            { id: 'leaves', name: 'ស្លឹកឈើ (Leaves)' },
+            { id: 'sand',   name: 'ខ្សាច់ (Sand)' },
+            { id: 'brick',  name: 'ឥដ្ឋ (Brick)' }
+        ];
+
+        // Seeded pseudo-random helper for crisp consistent textures
+        function hash2d(x, y, seed = 1) {
+            let n = Math.sin(x * 127.1 + y * 311.7 + seed * 74.7) * 43758.5453;
+            return n - Math.floor(n);
+        }
+
+        function createPixelCanvas(drawFn) {
+            const size = 16;
+            const c = document.createElement('canvas');
+            c.width = size;
+            c.height = size;
+            const ctx = c.getContext('2d');
+            drawFn(ctx, size);
+            return c;
+        }
+
+        function makeThreeTexture(canvas) {
+            const tex = new THREE.CanvasTexture(canvas);
+            tex.magFilter = THREE.NearestFilter;
+            tex.minFilter = THREE.NearestFilter;
+            tex.needsUpdate = true;
+            return tex;
+        }
+
+        function generateTextureCanvases() {
+            const canvases = {};
+
+            // Grass Top
+            canvases.grass_top = createPixelCanvas((ctx, s) => {
+                for (let y = 0; y < s; y++) {
+                    for (let x = 0; x < s; x++) {
+                        const r = hash2d(x, y, 1);
+                        ctx.fillStyle = r < 0.3 ? '#4ca335' : r < 0.7 ? '#5cb83c' : '#6bc746';
+                        ctx.fillRect(x, y, 1, 1);
+                    }
+                }
+            });
+
+            // Grass Side
+            canvases.grass_side = createPixelCanvas((ctx, s) => {
+                for (let y = 0; y < s; y++) {
+                    for (let x = 0; x < s; x++) {
+                        const r = hash2d(x, y, 2);
+                        const grassDepth = 3 + Math.floor(hash2d(x, 0, 3) * 3);
+                        if (y < grassDepth) {
+                            ctx.fillStyle = r < 0.4 ? '#4ca335' : '#5cb83c';
+                        } else {
+                            ctx.fillStyle = r < 0.25 ? '#6e4c2e' : r < 0.7 ? '#866043' : '#946d4e';
+                        }
+                        ctx.fillRect(x, y, 1, 1);
+                    }
+                }
+            });
+
+            // Dirt
+            canvases.dirt = createPixelCanvas((ctx, s) => {
+                for (let y = 0; y < s; y++) {
+                    for (let x = 0; x < s; x++) {
+                        const r = hash2d(x, y, 4);
+                        ctx.fillStyle = r < 0.25 ? '#6b492c' : r < 0.65 ? '#866043' : r < 0.9 ? '#966f4e' : '#593b22';
+                        ctx.fillRect(x, y, 1, 1);
+                    }
+                }
+            });
+
+            // Stone
+            canvases.stone = createPixelCanvas((ctx, s) => {
+                for (let y = 0; y < s; y++) {
+                    for (let x = 0; x < s; x++) {
+                        const r = hash2d(x, y, 5);
+                        ctx.fillStyle = r < 0.2 ? '#6e6e6e' : r < 0.6 ? '#858585' : r < 0.85 ? '#969696' : '#5c5c5c';
+                        ctx.fillRect(x, y, 1, 1);
+                    }
+                }
+            });
+
+            // Wood Bark Side
+            canvases.wood_side = createPixelCanvas((ctx, s) => {
+                for (let y = 0; y < s; y++) {
+                    for (let x = 0; x < s; x++) {
+                        const stripe = (x % 4 === 0 || x % 4 === 3);
+                        const r = hash2d(x, y, 6);
+                        if (stripe) {
+                            ctx.fillStyle = r < 0.5 ? '#52381f' : '#5e4226';
+                        } else {
+                            ctx.fillStyle = r < 0.5 ? '#6e4e2d' : '#785633';
+                        }
+                        ctx.fillRect(x, y, 1, 1);
+                    }
+                }
+            });
+
+            // Wood Top (rings)
+            canvases.wood_top = createPixelCanvas((ctx, s) => {
+                for (let y = 0; y < s; y++) {
+                    for (let x = 0; x < s; x++) {
+                        const dx = Math.abs(x - 7.5);
+                        const dy = Math.abs(y - 7.5);
+                        const d = Math.max(dx, dy);
+                        if (d > 6.5) ctx.fillStyle = '#52381f';
+                        else if (d > 4.5) ctx.fillStyle = '#9e7c51';
+                        else if (d > 3.0) ctx.fillStyle = '#87663e';
+                        else if (d > 1.5) ctx.fillStyle = '#a88659';
+                        else ctx.fillStyle = '#7a5934';
+                        ctx.fillRect(x, y, 1, 1);
+                    }
+                }
+            });
+
+            // Planks
+            canvases.planks = createPixelCanvas((ctx, s) => {
+                for (let y = 0; y < s; y++) {
+                    for (let x = 0; x < s; x++) {
+                        const r = hash2d(x, y, 7);
+                        const seamY = (y % 4 === 0);
+                        const seamX = (y < 4 && x === 11) || (y >= 4 && y < 8 && x === 4) || (y >= 8 && y < 12 && x === 13) || (y >= 12 && x === 7);
+                        if (seamY || seamX) {
+                            ctx.fillStyle = '#755630';
+                        } else {
+                            ctx.fillStyle = r < 0.35 ? '#a88351' : r < 0.75 ? '#b8905a' : '#c49b63';
+                        }
+                        ctx.fillRect(x, y, 1, 1);
+                    }
+                }
+            });
+
+            // Leaves
+            canvases.leaves = createPixelCanvas((ctx, s) => {
+                for (let y = 0; y < s; y++) {
+                    for (let x = 0; x < s; x++) {
+                        const r = hash2d(x, y, 8);
+                        if (r < 0.12) ctx.fillStyle = '#1f4f1c';
+                        else if (r < 0.45) ctx.fillStyle = '#2d6e28';
+                        else if (r < 0.8) ctx.fillStyle = '#3b8c34';
+                        else ctx.fillStyle = '#4ba642';
+                        ctx.fillRect(x, y, 1, 1);
+                    }
+                }
+            });
+
+            // Sand
+            canvases.sand = createPixelCanvas((ctx, s) => {
+                for (let y = 0; y < s; y++) {
+                    for (let x = 0; x < s; x++) {
+                        const r = hash2d(x, y, 9);
+                        ctx.fillStyle = r < 0.25 ? '#d4c385' : r < 0.7 ? '#e3d398' : '#ede0ab';
+                        ctx.fillRect(x, y, 1, 1);
+                    }
+                }
+            });
+
+            // Brick
+            canvases.brick = createPixelCanvas((ctx, s) => {
+                for (let y = 0; y < s; y++) {
+                    for (let x = 0; x < s; x++) {
+                        const r = hash2d(x, y, 10);
+                        const row = Math.floor(y / 4);
+                        const mortarY = (y % 4 === 0);
+                        const offset = (row % 2 === 0) ? 0 : 4;
+                        const mortarX = ((x + offset) % 8 === 0);
+                        if (mortarY || mortarX) {
+                            ctx.fillStyle = '#c9c4bc';
+                        } else {
+                            ctx.fillStyle = r < 0.3 ? '#8c3b2b' : r < 0.75 ? '#a84734' : '#b8533f';
+                        }
+                        ctx.fillRect(x, y, 1, 1);
+                    }
+                }
+            });
+
+            return canvases;
+        }
+
+        const textureCanvases = generateTextureCanvases();
+
+        const blockMaterials = {
+            grass: [
+                new THREE.MeshLambertMaterial({ map: makeThreeTexture(textureCanvases.grass_side) }),
+                new THREE.MeshLambertMaterial({ map: makeThreeTexture(textureCanvases.grass_side) }),
+                new THREE.MeshLambertMaterial({ map: makeThreeTexture(textureCanvases.grass_top) }),
+                new THREE.MeshLambertMaterial({ map: makeThreeTexture(textureCanvases.dirt) }),
+                new THREE.MeshLambertMaterial({ map: makeThreeTexture(textureCanvases.grass_side) }),
+                new THREE.MeshLambertMaterial({ map: makeThreeTexture(textureCanvases.grass_side) })
+            ],
+            dirt:   new THREE.MeshLambertMaterial({ map: makeThreeTexture(textureCanvases.dirt) }),
+            stone:  new THREE.MeshLambertMaterial({ map: makeThreeTexture(textureCanvases.stone) }),
+            wood: [
+                new THREE.MeshLambertMaterial({ map: makeThreeTexture(textureCanvases.wood_side) }),
+                new THREE.MeshLambertMaterial({ map: makeThreeTexture(textureCanvases.wood_side) }),
+                new THREE.MeshLambertMaterial({ map: makeThreeTexture(textureCanvases.wood_top) }),
+                new THREE.MeshLambertMaterial({ map: makeThreeTexture(textureCanvases.wood_top) }),
+                new THREE.MeshLambertMaterial({ map: makeThreeTexture(textureCanvases.wood_side) }),
+                new THREE.MeshLambertMaterial({ map: makeThreeTexture(textureCanvases.wood_side) })
+            ],
+            planks: new THREE.MeshLambertMaterial({ map: makeThreeTexture(textureCanvases.planks) }),
+            leaves: new THREE.MeshLambertMaterial({ map: makeThreeTexture(textureCanvases.leaves) }),
+            sand:   new THREE.MeshLambertMaterial({ map: makeThreeTexture(textureCanvases.sand) }),
+            brick:  new THREE.MeshLambertMaterial({ map: makeThreeTexture(textureCanvases.brick) })
+        };
+
+        // ============================================================
+        // 2. THREE.JS SCENE SETUP
+        // ============================================================
+        const canvas = document.getElementById('game-canvas');
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x87CEEB);
+        scene.fog = new THREE.Fog(0x87CEEB, 24, 65);
+
+        const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 120);
+        camera.rotation.order = 'YXZ';
+
+        const renderer = new THREE.WebGLRenderer({ canvas, antialias: false });
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        renderer.setSize(window.innerWidth, window.innerHeight);
+
+        // Lighting
+        const ambientLight = new THREE.AmbientLight(0xffffff, 0.65);
+        scene.add(ambientLight);
+
+        const sunLight = new THREE.DirectionalLight(0xfffbe6, 0.85);
+        sunLight.position.set(25, 45, 20);
+        scene.add(sunLight);
+
+        const boxGeo = new THREE.BoxGeometry(1, 1, 1);
+
+        // Wireframe Highlight Box
+        const highlightGeo = new THREE.EdgesGeometry(new THREE.BoxGeometry(1.01, 1.01, 1.01));
+        const highlightMat = new THREE.LineBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.75 });
+        const highlightMesh = new THREE.LineSegments(highlightGeo, highlightMat);
+        highlightMesh.visible = false;
+        scene.add(highlightMesh);
+
+        // ============================================================
+        // 3. VOXEL WORLD DATA & GENERATION
+        // ============================================================
+        const WORLD_SIZE = 32;
+        const HALF_SIZE = WORLD_SIZE / 2;
+        const worldData = new Map();     // "x,y,z" -> type
+        const blockMeshes = new Map();   // "x,y,z" -> THREE.Mesh
+        const raycastTargets = [];       // array of meshes for raycasting
+
+        function keyOf(x, y, z) {
+            return `${x},${y},${z}`;
+        }
+
+        function setBlock(x, y, z, type) {
+            const k = keyOf(x, y, z);
+            if (worldData.has(k)) {
+                removeBlock(x, y, z);
+            }
+            worldData.set(k, type);
+            const mesh = new THREE.Mesh(boxGeo, blockMaterials[type]);
+            mesh.position.set(x, y, z);
+            mesh.userData = { x, y, z, type };
+            scene.add(mesh);
+            blockMeshes.set(k, mesh);
+            raycastTargets.push(mesh);
+        }
+
+        function removeBlock(x, y, z) {
+            const k = keyOf(x, y, z);
+            const mesh = blockMeshes.get(k);
+            if (mesh) {
+                scene.remove(mesh);
+                const idx = raycastTargets.indexOf(mesh);
+                if (idx !== -1) raycastTargets.splice(idx, 1);
+                blockMeshes.delete(k);
+            }
+            worldData.delete(k);
+        }
+
+        function clearWorld() {
+            for (const mesh of blockMeshes.values()) {
+                scene.remove(mesh);
+            }
+            blockMeshes.clear();
+            worldData.clear();
+            raycastTargets.length = 0;
+        }
+
+        function terrainHeight(x, z, seed) {
+            const h1 = Math.sin((x + seed) * 0.14) * Math.cos((z + seed) * 0.14) * 2.5;
+            const h2 = Math.sin((x - seed * 0.5) * 0.28) * 1.2;
+            const h3 = Math.cos((z + seed * 0.7) * 0.22) * 1.0;
+            return Math.max(1, Math.round(3 + h1 + h2 + h3));
+        }
+
+        function placeTree(x, y, z) {
+            const trunkHeight = 4 + Math.floor(Math.random() * 2);
+            for (let i = 0; i < trunkHeight; i++) {
+                setBlock(x, y + i, z, 'wood');
+            }
+            const topY = y + trunkHeight;
+            for (let dy = -2; dy <= 1; dy++) {
+                const radius = dy === 1 ? 1 : 2;
+                for (let dx = -radius; dx <= radius; dx++) {
+                    for (let dz = -radius; dz <= radius; dz++) {
+                        if (Math.abs(dx) === radius && Math.abs(dz) === radius && dy < 1) {
+                            if (Math.random() < 0.4) continue;
+                        }
+                        const lx = x + dx;
+                        const ly = topY + dy;
+                        const lz = z + dz;
+                        if (!worldData.has(keyOf(lx, ly, lz))) {
+                            setBlock(lx, ly, lz, 'leaves');
+                        }
+                    }
+                }
+            }
+        }
+
+        function generateWorld() {
+            clearWorld();
+            const seed = Math.random() * 1000;
+            const treeSpots = [];
+
+            for (let x = -HALF_SIZE; x < HALF_SIZE; x++) {
+                for (let z = -HALF_SIZE; z < HALF_SIZE; z++) {
+                    const h = terrainHeight(x, z, seed);
+                    for (let y = 0; y <= h; y++) {
+                        let type = 'stone';
+                        if (y === h) {
+                            type = h <= 2 ? 'sand' : 'grass';
+                        } else if (y >= h - 2) {
+                            type = h <= 2 ? 'sand' : 'dirt';
+                        }
+                        setBlock(x, y, z, type);
+                    }
+
+                    // Candidate tree positions away from edges & spawn center
+                    const nearEdge = x < -HALF_SIZE + 3 || x > HALF_SIZE - 4 || z < -HALF_SIZE + 3 || z > HALF_SIZE - 4;
+                    const nearCenter = Math.abs(x) < 3 && Math.abs(z) < 3;
+                    if (!nearEdge && !nearCenter && h >= 3 && Math.random() < 0.025) {
+                        const tooClose = treeSpots.some(t => Math.hypot(t.x - x, t.z - z) < 5);
+                        if (!tooClose) {
+                            treeSpots.push({ x, y: h + 1, z });
+                        }
+                    }
+                }
+            }
+
+            for (const spot of treeSpots) {
+                placeTree(spot.x, spot.y, spot.z);
+            }
+
+            // Reset player above center terrain
+            const spawnH = terrainHeight(0, 0, seed);
+            player.x = 0;
+            player.z = 0;
+            player.y = spawnH + 2.6;
+            player.vy = 0;
+            camera.rotation.set(0, 0, 0);
+        }
+
+        // ============================================================
+        // 4. HOTBAR UI & SELECTION
+        // ============================================================
+        let selectedIndex = 0;
+        const hotbarEl = document.getElementById('hotbar-container');
+        const blockLabelEl = document.getElementById('block-label');
+
+        function buildHotbar() {
+            hotbarEl.innerHTML = '';
+            BLOCK_TYPES.forEach((b, i) => {
+                const slot = document.createElement('div');
+                slot.className = 'hotbar-slot' + (i === selectedIndex ? ' active' : '');
+                slot.dataset.index = i;
+
+                const keyBadge = document.createElement('span');
+                keyBadge.className = 'slot-key';
+                keyBadge.textContent = i + 1;
+                slot.appendChild(keyBadge);
+
+                const previewCanvas = document.createElement('canvas');
+                previewCanvas.width = 16;
+                previewCanvas.height = 16;
+                const pCtx = previewCanvas.getContext('2d');
+                let srcCanvas = textureCanvases[b.id];
+                if (b.id === 'grass') srcCanvas = textureCanvases.grass_side;
+                if (b.id === 'wood') srcCanvas = textureCanvases.wood_side;
+                pCtx.drawImage(srcCanvas, 0, 0);
+                slot.appendChild(previewCanvas);
+
+                slot.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    selectSlot(i);
+                });
+
+                hotbarEl.appendChild(slot);
+            });
+            updateBlockLabel();
+        }
+
+        function selectSlot(index) {
+            selectedIndex = ((index % BLOCK_TYPES.length) + BLOCK_TYPES.length) % BLOCK_TYPES.length;
+            const slots = hotbarEl.querySelectorAll('.hotbar-slot');
+            slots.forEach((s, i) => {
+                s.classList.toggle('active', i === selectedIndex);
+            });
+            updateBlockLabel();
+        }
+
+        function updateBlockLabel() {
+            blockLabelEl.textContent = BLOCK_TYPES[selectedIndex].name;
+        }
+
+        // ============================================================
+        // 5. PLAYER CONTROLS, PHYSICS & COLLISION
+        // ============================================================
+        const player = {
+            x: 0,
+            y: 8,
+            z: 0,
+            vy: 0,
+            radius: 0.3,
+            height: 1.7,
+            eyeHeight: 1.55,
+            speed: 5.5,
+            jumpForce: 8.2,
+            onGround: false
+        };
+
+        const keys = {};
+        let isPlaying = false;
+        let isLocked = false;
+        let isDragging = false;
+        let lastPointerX = 0;
+        let lastPointerY = 0;
+        let dragMoved = false;
+
+        function isSolid(bx, by, bz) {
+            return worldData.has(keyOf(bx, by, bz));
+        }
+
+        function checkCollision(px, py, pz) {
+            const minX = Math.floor(px - player.radius + 0.5);
+            const maxX = Math.floor(px + player.radius + 0.5);
+            const minY = Math.floor(py - player.eyeHeight + 0.5);
+            const maxY = Math.floor(py - player.eyeHeight + player.height - 0.05 + 0.5);
+            const minZ = Math.floor(pz - player.radius + 0.5);
+            const maxZ = Math.floor(pz + player.radius + 0.5);
+
+            for (let x = minX; x <= maxX; x++) {
+                for (let y = minY; y <= maxY; y++) {
+                    for (let z = minZ; z <= maxZ; z++) {
+                        if (isSolid(x, y, z)) return true;
+                    }
+                }
+            }
+            return false;
+        }
+
+        function updatePlayer(dt) {
+            const forward = new THREE.Vector3();
+            camera.getWorldDirection(forward);
+            forward.y = 0;
+            forward.normalize();
+
+            const right = new THREE.Vector3();
+            right.crossVectors(forward, new THREE.Vector3(0, 1, 0)).normalize();
+
+            const move = new THREE.Vector3();
+            if (keys['KeyW']) move.add(forward);
+            if (keys['KeyS']) move.sub(forward);
+            if (keys['KeyD']) move.add(right);
+            if (keys['KeyA']) move.sub(right);
+            if (move.lengthSq() > 0) move.normalize().multiplyScalar(player.speed * dt);
+
+            // X movement
+            if (!checkCollision(player.x + move.x, player.y, player.z)) {
+                player.x += move.x;
+            }
+            // Z movement
+            if (!checkCollision(player.x, player.y, player.z + move.z)) {
+                player.z += move.z;
+            }
+
+            // Gravity & Jumping
+            const gravity = 22;
+            player.vy -= gravity * dt;
+
+            if (keys['Space'] && player.onGround) {
+                player.vy = player.jumpForce;
+                player.onGround = false;
+            }
+
+            const nextY = player.y + player.vy * dt;
+            if (!checkCollision(player.x, nextY, player.z)) {
+                player.y = nextY;
+                player.onGround = false;
+            } else {
+                if (player.vy < 0) {
+                    player.onGround = true;
+                }
+                player.vy = 0;
+            }
+
+            // Respawn if falling out of world
+            if (player.y < -15) {
+                player.x = 0;
+                player.z = 0;
+                player.y = 14;
+                player.vy = 0;
+            }
+
+            camera.position.set(player.x, player.y, player.z);
+        }
+
+        // ============================================================
+        // 6. RAYCASTING & BLOCK INTERACTION
+        // ============================================================
+        const raycaster = new THREE.Raycaster();
+        raycaster.far = 7;
+        let currentHit = null;
+
+        function updateTargetBlock() {
+            raycaster.setFromCamera(new THREE.Vector2(0, 0), camera);
+            const hits = raycaster.intersectObjects(raycastTargets, false);
+            if (hits.length > 0) {
+                currentHit = hits[0];
+                const { x, y, z } = currentHit.object.userData;
+                highlightMesh.position.set(x, y, z);
+                highlightMesh.visible = true;
+            } else {
+                currentHit = null;
+                highlightMesh.visible = false;
+            }
+        }
+
+        function breakBlock() {
+            if (!currentHit) return;
+            const { x, y, z } = currentHit.object.userData;
+            removeBlock(x, y, z);
+        }
+
+        function placeBlock() {
+            if (!currentHit) return;
+            const { x, y, z } = currentHit.object.userData;
+            const normal = currentHit.face.normal;
+            const nx = x + Math.round(normal.x);
+            const ny = y + Math.round(normal.y);
+            const nz = z + Math.round(normal.z);
+
+            if (worldData.has(keyOf(nx, ny, nz))) return;
+
+            // Prevent placing block inside player
+            const wasColliding = checkCollision(player.x, player.y, player.z);
+            setBlock(nx, ny, nz, BLOCK_TYPES[selectedIndex].id);
+            if (!wasColliding && checkCollision(player.x, player.y, player.z)) {
+                removeBlock(nx, ny, nz);
+            }
+        }
+
+        // ============================================================
+        // 7. INPUT & POINTER LOCK EVENTS
+        // ============================================================
+        const overlay = document.getElementById('overlay');
+        const playBtn = document.getElementById('play-btn');
+        const resetBtn = document.getElementById('reset-btn');
+        const pauseBtn = document.getElementById('pause-btn');
+        const mobileControls = document.getElementById('mobile-controls');
+        const crosshair = document.getElementById('crosshair');
+        const hudInfo = document.getElementById('hud-info');
+        const posText = document.getElementById('pos-text');
+
+        function setPlayingUI(active) {
+            isPlaying = active;
+            overlay.style.display = active ? 'none' : 'flex';
+            crosshair.style.display = active ? 'block' : 'none';
+            hudInfo.style.display = active ? 'block' : 'none';
+            blockLabelEl.style.display = active ? 'block' : 'none';
+            pauseBtn.style.display = active ? 'flex' : 'none';
+            mobileControls.style.display = active ? 'block' : 'none';
+        }
+
+        function startGame() {
+            setPlayingUI(true);
+            // Try Pointer Lock, but allow playing smoothly even if blocked by iframe/browser
+            try {
+                if (canvas.requestPointerLock) {
+                    const res = canvas.requestPointerLock();
+                    if (res && typeof res.catch === 'function') {
+                        res.catch(() => {});
+                    }
+                }
+            } catch (err) {
+                // Fallback mode works automatically without Pointer Lock
+            }
+        }
+
+        function pauseGame() {
+            setPlayingUI(false);
+            try {
+                if (document.pointerLockElement) {
+                    document.exitPointerLock();
+                }
+            } catch (err) {}
+        }
+
+        playBtn.addEventListener('click', startGame);
+        pauseBtn.addEventListener('click', pauseGame);
+        resetBtn.addEventListener('click', () => {
+            generateWorld();
+            startGame();
+        });
+
+        document.addEventListener('pointerlockchange', () => {
+            isLocked = (document.pointerLockElement === canvas);
+            if (!isLocked && isPlaying) {
+                // Keep playing in drag-to-look mode unless user pressed ESC deliberately
+            }
+        });
+
+        // Mouse look (Pointer Lock)
+        document.addEventListener('mousemove', (e) => {
+            if (isLocked) {
+                const sensitivity = 0.0022;
+                camera.rotation.y -= e.movementX * sensitivity;
+                camera.rotation.x -= e.movementY * sensitivity;
+                camera.rotation.x = Math.max(-Math.PI / 2 + 0.01, Math.min(Math.PI / 2 - 0.01, camera.rotation.x));
+                return;
+            }
+            if (isPlaying && isDragging) {
+                const dx = e.clientX - lastPointerX;
+                const dy = e.clientY - lastPointerY;
+                if (Math.abs(dx) > 2 || Math.abs(dy) > 2) dragMoved = true;
+                lastPointerX = e.clientX;
+                lastPointerY = e.clientY;
+                const sensitivity = 0.005;
+                camera.rotation.y -= dx * sensitivity;
+                camera.rotation.x -= dy * sensitivity;
+                camera.rotation.x = Math.max(-Math.PI / 2 + 0.01, Math.min(Math.PI / 2 - 0.01, camera.rotation.x));
+            }
+        });
+
+        document.addEventListener('mouseup', () => {
+            isDragging = false;
+        });
+
+        // Touch drag-to-look on canvas
+        canvas.addEventListener('touchstart', (e) => {
+            if (!isPlaying || e.touches.length !== 1) return;
+            e.preventDefault();
+            isDragging = true;
+            dragMoved = false;
+            lastPointerX = e.touches[0].clientX;
+            lastPointerY = e.touches[0].clientY;
+        }, { passive: false });
+
+        canvas.addEventListener('touchmove', (e) => {
+            if (!isPlaying || !isDragging || e.touches.length !== 1) return;
+            e.preventDefault();
+            const dx = e.touches[0].clientX - lastPointerX;
+            const dy = e.touches[0].clientY - lastPointerY;
+            if (Math.abs(dx) > 3 || Math.abs(dy) > 3) dragMoved = true;
+            lastPointerX = e.touches[0].clientX;
+            lastPointerY = e.touches[0].clientY;
+            const sensitivity = 0.0065;
+            camera.rotation.y -= dx * sensitivity;
+            camera.rotation.x -= dy * sensitivity;
+            camera.rotation.x = Math.max(-Math.PI / 2 + 0.01, Math.min(Math.PI / 2 - 0.01, camera.rotation.x));
+        }, { passive: false });
+
+        canvas.addEventListener('touchend', (e) => {
+            if (isPlaying && isDragging && !dragMoved) {
+                breakBlock();
+            }
+            isDragging = false;
+        });
+
+        // On-screen D-pad & Jump buttons
+        document.querySelectorAll('#mobile-controls [data-key]').forEach((btn) => {
+            const code = btn.dataset.key;
+            const press = (e) => { e.preventDefault(); keys[code] = true; };
+            const release = (e) => { e.preventDefault(); keys[code] = false; };
+            btn.addEventListener('mousedown', press);
+            btn.addEventListener('mouseup', release);
+            btn.addEventListener('mouseleave', release);
+            btn.addEventListener('touchstart', press, { passive: false });
+            btn.addEventListener('touchend', release, { passive: false });
+            btn.addEventListener('touchcancel', release, { passive: false });
+        });
+
+        const breakBtn = document.getElementById('btn-break');
+        const placeBtn = document.getElementById('btn-place');
+        const handleBreak = (e) => {
+            e.preventDefault();
+            if (isPlaying) breakBlock();
+        };
+        const handlePlace = (e) => {
+            e.preventDefault();
+            if (isPlaying) placeBlock();
+        };
+        breakBtn.addEventListener('click', handleBreak);
+        breakBtn.addEventListener('touchstart', handleBreak, { passive: false });
+        placeBtn.addEventListener('click', handlePlace);
+        placeBtn.addEventListener('touchstart', handlePlace, { passive: false });
+            }
+        });
+
+        document.addEventListener('keyup', (e) => {
+            keys[e.code] = false;
+        });
+
+        document.addEventListener('wheel', (e) => {
+            if (!isPlaying) return;
+            selectSlot(selectedIndex + (e.deltaY > 0 ? 1 : -1));
+        }, { passive: true });
+
+        canvas.addEventListener('mousedown', (e) => {
+            if (!isPlaying) return;
+            if (isLocked) {
+                if (e.button === 0) breakBlock();
+                if (e.button === 2) placeBlock();
+            } else {
+                isDragging = true;
+                dragMoved = false;
+                lastPointerX = e.clientX;
+                lastPointerY = e.clientY;
+                if (e.button === 2) placeBlock();
+            }
+        });
+
+        canvas.addEventListener('click', (e) => {
+            if (!isPlaying || isLocked || dragMoved) return;
+            if (e.button === 0) breakBlock();
+        });
+
+        window.addEventListener('contextmenu', (e) => e.preventDefault());
+
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+
+        // ============================================================
+        // 8. MAIN GAME LOOP
+        // ============================================================
+        let lastTime = performance.now();
+
+        function animate(now) {
+            requestAnimationFrame(animate);
+            const dt = Math.min((now - lastTime) / 1000, 0.05);
+            lastTime = now;
+
+            if (isPlaying) {
+                updatePlayer(dt);
+                updateTargetBlock();
+                posText.textContent = `${Math.round(player.x)}, ${Math.round(player.y)}, ${Math.round(player.z)}`;
+            }
+
+            renderer.render(scene, camera);
+        }
+
+        window.onload = function () {
+            buildHotbar();
+            generateWorld();
+            requestAnimationFrame(animate);
+        };
+    </script>
+</body>
+</html>
